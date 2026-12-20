@@ -1,0 +1,136 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><title>26_frame Photo Proofing</title>
+<meta name="claude:search" content="Aplikasi proofing foto untuk fotografer: klien memasukkan PIN, memilih foto sesuai kuota paket Basic 20 atau Premium 30, memberi catatan edit, lalu mengirim pilihan. Ada dashboard admin, tema gelap emas, navigasi bawah mobile, mirip Pixieset atau ShootProof.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#121212">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{box-sizing:border-box;color-scheme:dark;padding-top:env(safe-area-inset-top,0px)}
+body{background:#121212;color:#f2f2f2;font-family:Inter,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+.serif{font-family:'Playfair Display',Georgia,serif}.sk{background:linear-gradient(90deg,#1c1c1c,#2a2a2a,#1c1c1c);background-size:200% 100%;animation:s 1.4s infinite}@keyframes s{to{background-position:-200% 0}}
+.prot{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}.prot img{opacity:0;transition:opacity .3s}
+.b{border-radius:9999px;padding:.7rem 1.1rem;font-size:.875rem;font-weight:500}.g{background:#C9A24B;color:#111}.o{border:1px solid #fff3}.b:disabled{opacity:.4}
+.i{width:100%;border-radius:.75rem;background:#fff1;border:1px solid #fff2;padding:.75rem;font-size:16px;outline:0}.i:focus{border-color:#C9A24B}
+nav.bn{position:fixed;bottom:0;left:0;right:0;z-index:40;background:#161616f2;backdrop-filter:blur(12px);border-top:1px solid #fff1;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.bn button{padding:.6rem 0;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff9}nav.bn button.on{color:#C9A24B}
+</style></head><body>
+<div id="app"></div><div id="lb"></div><div id="tt"></div>
+<script>
+/* ===== Konfigurasi Supabase (isi nanti; lihat README) ===== */
+const SUPABASE_URL="https://nvfgrfdjzugtsuruzvgt.supabase.co",SUPABASE_KEY="sb_publishable_NqSitkbwEIg65jVvFqm-Iw_me85twkv",ADMIN_PASS="admin123"; // isi URL + anon key untuk mode cloud
+const SB=(SUPABASE_URL&&SUPABASE_KEY&&window.supabase)?supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
+const LIM={basic:20,premium:30},KEY="proofing_v2",U="1506744038136-46273834b3fb 1469474968028-56623f02e42e 1441974231531-c6227db76b6e 1472214103451-9374bd1c798e 1500530855697-b586d89ba3ee 1470071459604-3b5ec3a7fe05 1501785888041-af3ef285b470 1518495973542-4542c06a5843 1507525428034-b723cf961d3e 1433086966358-54859d0ed716 1465146344425-f00d5f5c8f07 1426604966848-d7adac402bff 1447752875215-b2761acb3c5d 1475924156734-496f6cac6ec1 1494548162494-384bba4ab999 1472396961693-142e6e269027 1418065460487-3e41a6c84dc5 1464822759023-fed622ff2c3b 1519681393784-d120267933ba 1505118380757-91f5f5632de0 1491553895911-0055eca6402d 1517841905240-472988babdf9 1534528741775-53994a69daeb 1524504388940-b1c1722653e1".split(" ");
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ph=i=>"data:image/svg+xml;utf8,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 500'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='hsl(${i*37%360} 35% 38%)'/><stop offset='1' stop-color='hsl(${(i*37+60)%360} 40% 14%)'/></linearGradient></defs><rect width='400' height='500' fill='url(#g)'/><circle cx='200' cy='210' r='${50+i%5*8}' fill='#fff2'/></svg>`);
+const fb=el=>{el.onerror=null;el.src=ph(+el.dataset.i)};
+const sample=n=>Array.from({length:n},(_,i)=>({id:"p"+i,name:`IMG_${4021+i*3}.jpg`,url:`https://images.unsplash.com/photo-${U[i]}?w=700&q=60&auto=format&fit=crop`,i,sel:false,note:""}));
+const seed=()=>[{id:"g1",slug:"wisuda-sinta",client:"Sinta Rahma",title:"Sesi Wisuda",pin:"1234",plan:"basic",status:"pending",photos:sample(24)},{id:"g2",slug:"portrait-dimas",client:"Dimas Putra",title:"Personal Portrait",pin:"5678",plan:"premium",status:"pending",photos:sample(24)}];
+/* ===== Data layer: ganti isi load/save dengan Supabase nanti ===== */
+let DB=[];if(!SB){try{DB=JSON.parse(localStorage.getItem(KEY)||"null")}catch{}DB=DB||seed()}
+const save=()=>{if(SB)return;try{localStorage.setItem(KEY,JSON.stringify(DB))}catch{toast("Penyimpanan penuh. Kurangi jumlah foto.")}};
+const S={pins:{},tab:"all",wm:true,ok:{},lb:null,list:[],cf:false,f:{client:"",title:"",pin:"",plan:"basic"},files:[],busy:false,ip:null};
+if(!SB)try{S.admin=sessionStorage.getItem("adm")==="1"}catch{}
+const toast=m=>{$("#tt").innerHTML=`<div class="fixed left-1/2 -translate-x-1/2 z-[70] w-[92%] max-w-md rounded-xl bg-red-950 border border-red-500/40 px-4 py-3 text-sm shadow-xl" style="bottom:calc(88px + env(safe-area-inset-bottom,0px))">${esc(m)}</div>`;setTimeout(()=>$("#tt").innerHTML="",4500)};
+const copy=t=>{try{navigator.clipboard.writeText(t)}catch{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove()}toast2("Tersalin!")};
+const toast2=m=>{$("#tt").innerHTML=`<div class="fixed left-1/2 -translate-x-1/2 z-[70] rounded-full bg-emerald-900 px-4 py-2 text-sm" style="bottom:calc(88px + env(safe-area-inset-bottom,0px))">${m}</div>`;setTimeout(()=>$("#tt").innerHTML="",1800)};
+const pin4=()=>String(1000+Math.floor(Math.random()*9000));
+const cnt=g=>g.photos.filter(p=>p.sel).length,mx=g=>LIM[g.plan],pn=g=>g.plan==="basic"?"Basic":"Premium";
+const img=(p,c="")=>`<img src="${esc(p.url)}" ${p.i!=null?`data-i="${p.i}" onerror="fb(this)"`:""} loading="lazy" draggable="false" onload="this.style.opacity=1" class="w-full h-full ${c}" alt="">`;
+const wmk=()=>S.wm?`<div class="pointer-events-none absolute inset-0 grid place-items-center"><span class="-rotate-12 text-[9px] tracking-[.25em] text-white/25 text-center">PROOFING - DO NOT DOWNLOAD</span></div>`:"";
+const nav=(items)=>`<nav class="bn grid grid-cols-${items.length}">${items.map(([ic,l,fn,on,dis])=>`<button ${dis?"disabled style='opacity:.35'":""} class="${on?"on":""}" onclick="${fn}"><span class="text-lg leading-none">${ic}</span>${l}</button>`).join("")}</nav>`;
+const R=()=>{let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch{}return h.trim().split(/\s/)[0]||"home"};
+function render(){const r=R(),a=$("#app");
+ if(r==="home")a.innerHTML=`<main class="min-h-[85vh] grid place-items-center text-center p-6"><div><h1 class="serif text-5xl">26_frame</h1><p class="text-white/60 mt-2">Online Photo Proofing</p><div class="mt-8 grid gap-3"><a class="b g" href="#g-wisuda-sinta">Demo Klien (PIN 1234)</a><a class="b o" href="#admin">Admin (admin123)</a>${S.ip?`<button class="b o" onclick="S.ip.prompt()">Install ke Layar Utama</button>`:`<p class="text-xs text-white/40">iPhone: Share, lalu Add to Home Screen</p>`}</div></div></main>`;
+ else if(r==="admin")a.innerHTML=admin();
+ else if(r.startsWith("a-"))a.innerHTML=detail(r.slice(2));
+ else if(r.startsWith("g-"))a.innerHTML=client(r.slice(2));
+ else a.innerHTML="<p class=p-8>Halaman tidak ditemukan</p>"}
+/* ===== KLIEN ===== */
+function client(slug){const g=DB.find(x=>x.slug===slug)||(SB?{title:"Galeri Foto",client:"26_frame"}:null);if(!g)return"<p class=p-8>Galeri tidak ditemukan</p>";
+ if(!S.ok[slug])return`<main class="min-h-[85vh] grid place-items-center p-6"><form class="w-full max-w-xs text-center" onsubmit="event.preventDefault();unlock('${slug}')"><h1 class="serif text-3xl">${esc(g.title)}</h1><p class="text-sm text-white/60 mt-1 mb-6">${esc(g.client)} · Masukkan PIN dari fotografer</p><input id="pin" class="i text-center text-2xl tracking-[.5em]" inputmode="numeric" maxlength="6" placeholder="••••" autofocus><p id="pe" class="text-red-400 text-xs mt-2"></p><button class="b g w-full mt-3">Buka Galeri</button></form></main>`;
+ const c=cnt(g),m=mx(g),lock=g.status==="submitted";
+ if(S.lb==null)S.list=g.photos.filter(p=>S.tab==="all"||(S.tab==="sel"?p.sel:!p.sel));
+ return`<header class="sticky top-0 z-30 bg-[#121212]/90 backdrop-blur border-b border-white/10 px-4 py-3" style="top:0"><div class="flex justify-between items-start gap-2"><div><h1 class="serif text-lg leading-tight">${esc(g.client)} — ${esc(g.title)}</h1><span class="text-[10px] rounded-full border border-[#C9A24B]/50 text-[#C9A24B] px-2 py-0.5">Paket ${pn(g)} - Maks ${m} Foto</span></div><button class="b o !py-1 !px-3 text-xs" onclick="S.wm=!S.wm;render()">WM ${S.wm?"on":"off"}</button></div>
+ <div class="mt-2 flex items-center gap-3"><div class="flex-1 h-2 rounded-full bg-white/10 overflow-hidden"><div class="h-full ${c>=m?"bg-emerald-400":"bg-[#C9A24B]"}" style="width:${Math.min(100,c/m*100)}%"></div></div><b class="text-sm tabular-nums">${c} / ${m} Terpilih</b></div></header>
+ ${lock?`<div class="m-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-4 text-sm">Terima kasih! Pilihan sudah terkirim dan foto sedang masuk tahap editing. Galeri terkunci.</div>`:""}
+ <div class="grid grid-cols-2 md:grid-cols-4 gap-2 p-2" style="padding-bottom:96px">${S.list.map((p,i)=>`<div class="relative rounded-lg overflow-hidden ${p.sel?"ring-2 ring-[#C9A24B]":""}"><div class="prot sk relative aspect-[4/5]" onclick="openLb(${i})">${img(p,"object-cover")}${wmk()}${p.sel?'<div class="absolute inset-0 bg-[#C9A24B]/10"></div>':""}</div><div class="absolute bottom-0 inset-x-0 flex justify-between items-center p-1.5 bg-gradient-to-t from-black/75 to-transparent"><span class="text-[10px] text-white/80">${esc(p.name)}</span><button ${lock?"disabled":""} onclick="tg('${p.id}')" class="size-10 -m-1 grid place-items-center rounded-full text-lg ${p.sel?"bg-[#C9A24B] text-black":"bg-black/50"}">${p.sel?"✓":"♡"}</button></div></div>`).join("")||'<p class="col-span-2 text-center text-white/50 py-20">Tidak ada foto.</p>'}</div>
+ ${nav([["▦","Semua","S.tab='all';render()",S.tab==="all"],["★","Dipilih","S.tab='sel';render()",S.tab==="sel"],["♡","Belum","S.tab='unsel';render()",S.tab==="unsel"],["➤","Kirim","S.cf=true;render()",0,c<1||lock]])}
+ ${S.cf?`<div class="fixed inset-0 z-[60] bg-black/70 grid place-items-end sm:place-items-center"><div class="bg-[#1b1b1b] rounded-t-3xl sm:rounded-2xl p-6 w-full max-w-sm" style="padding-bottom:calc(1.5rem + env(safe-area-inset-bottom,0px))"><h2 class="serif text-2xl">Kirim pilihan?</h2><p class="text-sm text-white/70 mt-2">Anda memilih <b>${c}</b> dari ${m} foto (${g.photos.filter(p=>p.sel&&p.note).length} dengan catatan). Setelah dikirim, pilihan terkunci.</p><div class="flex gap-2 mt-5"><button class="b o flex-1" onclick="S.cf=false;render()">Batal</button><button class="b g flex-1" onclick="sub('${g.id}')">Ya, Kirim</button></div></div></div>`:""}`}
+const cg=()=>DB.find(x=>x.slug===R().slice(2));
+async function unlock(s){const v=$("#pin").value;
+ if(!SB){const g=DB.find(x=>x.slug===s);if(g&&v===g.pin){S.ok[s]=1;render()}else $("#pe").textContent="PIN salah.";return}
+ $("#pe").textContent="Memeriksa...";const {data,error}=await SB.rpc("client_open",{p_slug:s,p_pin:v});
+ if(error||!data){$("#pe").textContent="PIN salah atau galeri tidak ditemukan.";return}
+ DB=DB.filter(x=>x.slug!==s);DB.push(mapG(data));S.ok[s]=1;S.pins[s]=v;render()}
+function tg(id){const g=cg();if(g.status==="submitted")return;const p=g.photos.find(x=>x.id===id);
+ if(!p.sel&&cnt(g)>=mx(g))return toast(`Batas maksimal Paket ${pn(g)} (${mx(g)} foto) telah tercapai. Hapus salah satu pilihan jika ingin mengganti, atau hubungi fotografer untuk upgrade ke Paket Premium.`);
+ p.sel=!p.sel;save();render();lb();if(SB)cl("client_toggle",{p_photo:id,p_selected:p.sel},()=>{p.sel=!p.sel;render();lb()})}
+async function sub(id){const g=DB.find(x=>x.id===id);
+ if(SB){const {error}=await SB.rpc("client_submit",{p_slug:g.slug,p_pin:S.pins[g.slug]});if(error)return toast("Gagal mengirim. Periksa koneksi lalu coba lagi.")}
+ g.status="submitted";S.cf=false;save();render()}
+/* ===== LIGHTBOX (swipe) ===== */
+function openLb(i){S.lb=i;lb()}
+function go(d){S.lb=(S.lb+d+S.list.length)%S.list.length;lb()}
+function lb(){const el=$("#lb");if(S.lb==null){el.innerHTML="";return}
+ const g=cg(),p=S.list[S.lb],lock=g.status==="submitted";
+ el.innerHTML=`<div class="fixed inset-0 z-50 bg-black flex flex-col" style="padding-top:env(safe-area-inset-top,0px)"><div class="flex justify-between items-center p-3 text-sm"><span>${esc(p.name)} · ${S.lb+1}/${S.list.length}</span><button class="text-2xl px-2" onclick="S.lb=null;lb();render()">✕</button></div>
+ <div id="sw" class="prot flex-1 min-h-0 relative overflow-hidden" style="touch-action:pan-y"><div id="im" class="h-full w-full relative">${img(p,"object-contain")}${wmk()}</div><button class="absolute left-1 top-1/2 text-3xl p-2 text-white/60 hidden sm:block" onclick="go(-1)">‹</button><button class="absolute right-1 top-1/2 text-3xl p-2 text-white/60 hidden sm:block" onclick="go(1)">›</button></div>
+ <p class="text-center text-[11px] text-white/40 py-1">Geser kiri / kanan untuk foto lain</p>
+ <div class="p-3 space-y-2" style="padding-bottom:calc(.75rem + env(safe-area-inset-bottom,0px))"><textarea ${lock?"disabled":""} rows="2" class="i" placeholder="Catatan edit (opsional), mis. Tolong hilangkan jerawat di pipi" oninput="noteSave(this.value)">${esc(p.note)}</textarea><button ${lock?"disabled":""} class="b w-full ${p.sel?"o":"g"}" onclick="tg('${p.id}')">${p.sel?"Batal Pilih":"Pilih Foto Ini"}</button></div></div>`;
+ const sw=$("#sw"),im=$("#im");let x0=0,dx=0;
+ sw.ontouchstart=e=>{x0=e.touches[0].clientX;dx=0};
+ sw.ontouchmove=e=>{dx=e.touches[0].clientX-x0;im.style.transition="none";im.style.transform=`translateX(${dx}px)`};
+ sw.ontouchend=()=>{if(Math.abs(dx)>60)go(dx<0?1:-1);else{im.style.transition="transform .2s";im.style.transform=""}}}
+addEventListener("keydown",e=>{if(S.lb==null)return;if(e.key==="ArrowRight")go(1);if(e.key==="ArrowLeft")go(-1);if(e.key==="Escape"){S.lb=null;lb();render()}});
+document.addEventListener("contextmenu",e=>{if(e.target.closest(".prot"))e.preventDefault()});
+/* ===== ADMIN ===== */
+const an=(v)=>nav([["▦","Galeri","S.nw=0;location.hash='admin';render()",!S.nw],["＋","Buat","S.nw=1;location.hash='admin';render()",S.nw],["⎋","Keluar","try{sessionStorage.removeItem('adm')}catch{};if(SB){SB.auth.signOut();DB=[]};S.admin=0;location.hash='home'",0]]);
+function admin(){if(!S.admin)return`<main class="min-h-[85vh] grid place-items-center p-6"><form class="w-full max-w-xs" onsubmit="event.preventDefault();login()"><h1 class="serif text-3xl text-center mb-6">26_frame Admin</h1>${SB?'<input id="em" type="email" class="i mb-2" placeholder="Email admin">':""}<input id="pw" type="password" class="i" placeholder="Password"><button class="b g w-full mt-3">Masuk</button></form></main>`;
+ if(S.nw){const f=S.f;if(!f.pin)f.pin=pin4();return`<main class="p-4" style="padding-bottom:96px"><h1 class="serif text-2xl mb-4">Buat Galeri Baru</h1><div class="space-y-3"><input class="i" placeholder="Nama Klien" value="${esc(f.client)}" oninput="S.f.client=this.value"><input class="i" placeholder="Judul Sesi Foto" value="${esc(f.title)}" oninput="S.f.title=this.value"><div class="flex gap-2"><input class="i" inputmode="numeric" maxlength="6" placeholder="PIN 4-6 digit" value="${f.pin}" oninput="S.f.pin=this.value.replace(/\\D/g,'')"><button class="b o" onclick="S.f.pin=pin4();render()">Acak</button></div>
+ <div class="grid grid-cols-2 gap-2">${["basic","premium"].map(k=>`<button onclick="S.f.plan='${k}';render()" class="rounded-xl p-3 text-left border ${f.plan===k?"border-[#C9A24B] bg-[#C9A24B]/10":"border-white/15"}"><b class="text-sm">${k==="basic"?"Basic":"Premium"}</b><br><span class="text-xs text-white/60">Batas ${LIM[k]} foto</span></button>`).join("")}</div>
+ <label class="block rounded-2xl border-2 border-dashed border-white/25 p-8 text-center" ondragover="event.preventDefault()" ondrop="event.preventDefault();addF(event.dataTransfer.files)"><div class="text-3xl">📷</div><p class="text-sm mt-1">${S.files.length?S.files.length+" foto siap":"Ketuk untuk pilih foto dari galeri HP"}</p><p class="text-xs text-white/40">Kosongkan untuk pakai 20 foto contoh</p><input type="file" accept="image/*" multiple hidden onchange="addF(this.files)"></label>
+ <button class="b g w-full" ${S.busy?"disabled":""} onclick="mk()">${S.busy?"Mengunggah "+(S.up||0)+"/"+S.files.length+"...":"Simpan Galeri"}</button></div></main>${an()}`}
+ return`<main class="p-4 space-y-3" style="padding-bottom:96px"><h1 class="serif text-2xl">Galeri Klien</h1>${DB.map(g=>`<div class="rounded-2xl bg-white/5 p-4"><a href="#a-${g.id}" class="font-medium">${esc(g.client)} — ${esc(g.title)}</a><div class="text-xs text-white/50 mt-1">${pn(g)} · PIN ${g.pin} · ${g.photos.length} foto</div><div class="flex items-center justify-between mt-3"><span class="text-sm tabular-nums">${cnt(g)}/${mx(g)}</span><span class="text-xs px-2 py-1 rounded-full ${g.status==="submitted"?"bg-emerald-500/20 text-emerald-300":"bg-white/10"}">${g.status==="submitted"?"Selesai Dipilih":"Menunggu Pilihan"}</span><button class="b o !py-2" onclick="share('${g.slug}','${g.pin}')">Salin Link + PIN</button></div></div>`).join("")}</main>${an()}`}
+const addF=fl=>{S.files=[...S.files,...[...fl].filter(f=>f.type.startsWith("image/"))];render()};
+const share=(s,p)=>copy(`Halo! Berikut galeri foto Anda dari 26_frame:\n${location.href.split("#")[0]}#g-${s}\nPIN: ${p}`);
+const comp=f=>new Promise(r=>{const i=new Image,u=URL.createObjectURL(f);i.onload=()=>{const k=Math.min(1,640/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);r(c.toDataURL("image/jpeg",.55))};i.src=u});
+async function mk(){const f=S.f;if(!f.client||!f.title||f.pin.length<4)return toast("Lengkapi nama, judul, dan PIN 4-6 digit.");
+ const slug=(f.title+"-"+f.client).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),reset=()=>{S.busy=false;S.nw=0;S.files=[];S.f={client:"",title:"",pin:"",plan:"basic"}};
+ if(SB){if(!S.files.length)return toast("Pilih minimal 1 foto.");
+  S.busy=true;S.up=0;render();
+  const {data:g,error}=await SB.from("galleries").insert({slug,client_name:f.client,title:f.title,pin:f.pin,plan:f.plan}).select().single();
+  if(error){S.busy=false;render();return toast(error.code==="23505"?"Judul + nama sudah dipakai, ubah salah satu.":"Gagal membuat galeri.")}
+  let fail=0;
+  for(const x of S.files){try{const path=`${g.id}/${crypto.randomUUID()}.jpg`;
+   const {error:e1}=await SB.storage.from("previews").upload(path,await compB(x),{contentType:"image/jpeg"});if(e1)throw e1;
+   const {error:e2}=await SB.from("photos").insert({gallery_id:g.id,file_name:x.name,storage_path:path});if(e2)throw e2}catch{fail++}
+   S.up++;render()}
+  if(fail)toast(fail+" foto gagal diunggah");
+  reset();return loadAdmin()}
+ S.busy=true;render();const photos=S.files.length?[]:sample(20);
+ for(const [n,x] of S.files.entries())photos.push({id:"u"+Date.now()+n,name:x.name,url:await comp(x),sel:false,note:""});
+ DB.unshift({id:"g"+Date.now(),slug,client:f.client,title:f.title,pin:f.pin,plan:f.plan,status:"pending",photos});save();reset();render()}
+function detail(id){const g=DB.find(x=>x.id===id);if(!g)return"<p class=p-8>Tidak ditemukan</p>";const s=g.photos.filter(p=>p.sel),n=s.map(p=>p.name.replace(/\.[^.]+$/,"")).join(", ");
+ return`<main class="p-4" style="padding-bottom:96px"><a href="#admin" class="text-sm text-white/60">← Kembali</a><h1 class="serif text-2xl mt-2">${esc(g.client)} — ${esc(g.title)}</h1><p class="text-sm text-white/60 mb-3">${s.length}/${mx(g)} terpilih · ${g.status==="submitted"?"Sudah disubmit":"Belum disubmit"}</p>
+ <div class="grid grid-cols-2 gap-2 mb-3"><button class="b g" ${s.length?"":"disabled"} onclick="copy(${esc(JSON.stringify(n)).replace(/&quot;/g,"&quot;")})">Copy Filenames</button><button class="b o" ${g.status==="submitted"?"":"disabled"} onclick="unl('${g.id}')">Buka Kunci</button></div>
+ ${n?`<p class="text-xs text-white/50 break-all mb-3">${esc(n)}</p>`:""}<div class="grid grid-cols-2 gap-2">${s.map(p=>`<div class="rounded-lg overflow-hidden bg-white/5"><div class="aspect-[4/5] sk">${img(p,"object-cover")}</div><div class="p-2 text-xs"><b>${esc(p.name)}</b>${p.note?`<p class="text-[#C9A24B] mt-1">“${esc(p.note)}”</p>`:""}</div></div>`).join("")}</div></main>${an()}`}
+/* ===== CLOUD (Supabase) ===== */
+const pub=p=>SB.storage.from("previews").getPublicUrl(p).data.publicUrl;
+const mapG=d=>({id:d.id,slug:d.slug,client:d.client_name,title:d.title,pin:d.pin||"",plan:d.plan,status:d.status,photos:(d.photos||[]).slice().sort((a,b)=>a.file_name.localeCompare(b.file_name)).map(p=>({id:p.id,name:p.file_name,url:pub(p.storage_path),sel:p.is_selected,note:p.edit_note||""}))});
+async function cl(fn,a,undo){const sl=R().slice(2),{error}=await SB.rpc(fn,{p_slug:sl,p_pin:S.pins[sl],...a});if(error){toast(/Kuota/.test(error.message)?"Kuota pilihan penuh.":"Gagal menyimpan. Periksa koneksi.");undo&&undo()}}
+let nt;function noteSave(v){const p=S.list[S.lb];p.note=v;save();if(SB){clearTimeout(nt);nt=setTimeout(()=>cl("client_note",{p_photo:p.id,p_note:v}),600)}}
+async function login(){const p=$("#pw").value;
+ if(SB){const {error}=await SB.auth.signInWithPassword({email:$("#em").value.trim(),password:p});if(error)return toast("Email atau password salah");S.admin=1;return loadAdmin()}
+ if(p===ADMIN_PASS){S.admin=1;try{sessionStorage.setItem("adm","1")}catch{};render()}else toast("Password salah")}
+async function loadAdmin(){const {data,error}=await SB.from("galleries").select("*,photos(*)").order("created_at",{ascending:false});if(error)toast("Gagal memuat galeri");else DB=data.map(mapG);render()}
+async function unl(id){if(SB){const {error}=await SB.from("galleries").update({status:"pending"}).eq("id",id);if(error)return toast("Gagal membuka kunci")}DB.find(x=>x.id===id).status="pending";save();render()}
+const compB=f=>new Promise(r=>{const i=new Image,u=URL.createObjectURL(f);i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(r,"image/jpeg",.72)};i.src=u});
+/* ===== PWA ===== */
+addEventListener("hashchange",()=>{S.lb=null;S.cf=false;S.tab="all";lb();render();if(SB&&S.admin&&/^(admin|a-)/.test(R()))loadAdmin()});
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.ip=e;if(R()==="home")render()});
+try{if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{})}catch{}
+if(SB)SB.auth.getSession().then(({data})=>{if(data.session){S.admin=1;if(/^(admin|a-)/.test(R()))loadAdmin()}});
+render();
+</script></body></html>

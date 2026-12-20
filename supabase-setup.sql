@@ -1,0 +1,54 @@
+create extension if not exists pgcrypto;
+create table galleries(
+ id uuid primary key default gen_random_uuid(),
+ slug text unique not null, client_name text not null, title text not null,
+ pin text not null check (pin ~ '^[0-9]{4,6}$'),
+ plan text not null default 'basic' check (plan in ('basic','premium')),
+ max_selection int generated always as (case when plan='premium' then 30 else 20 end) stored,
+ status text not null default 'pending' check (status in ('pending','submitted')),
+ created_at timestamptz default now());
+create table photos(
+ id uuid primary key default gen_random_uuid(),
+ gallery_id uuid not null references galleries(id) on delete cascade,
+ file_name text not null, storage_path text not null,
+ is_selected boolean not null default false, edit_note text,
+ created_at timestamptz default now());
+create index on photos(gallery_id);
+create function enforce_quota() returns trigger language plpgsql as $$
+begin
+ if new.is_selected and (select count(*) from photos where gallery_id=new.gallery_id and is_selected and id<>new.id)
+  >= (select max_selection from galleries where id=new.gallery_id) then raise exception 'Kuota pilihan penuh'; end if;
+ return new; end $$;
+create trigger quota before insert or update on photos for each row execute function enforce_quota();
+alter table galleries enable row level security; alter table photos enable row level security;
+create policy admin_g on galleries for all to authenticated using(true) with check(true);
+create policy admin_p on photos for all to authenticated using(true) with check(true);
+
+create function client_open(p_slug text,p_pin text) returns json language plpgsql security definer set search_path=public as $$
+declare g galleries;
+begin select * into g from galleries where slug=p_slug and pin=p_pin;
+ if not found then return null; end if;
+ return json_build_object('id',g.id,'slug',g.slug,'client_name',g.client_name,'title',g.title,'plan',g.plan,'status',g.status,
+  'photos',coalesce((select json_agg(json_build_object('id',p.id,'file_name',p.file_name,'storage_path',p.storage_path,'is_selected',p.is_selected,'edit_note',p.edit_note)) from photos p where p.gallery_id=g.id),'[]'::json));
+end $$;
+create function client_toggle(p_slug text,p_pin text,p_photo uuid,p_selected boolean) returns void language plpgsql security definer set search_path=public as $$
+declare g galleries;
+begin select * into g from galleries where slug=p_slug and pin=p_pin and status='pending';
+ if not found then raise exception 'Akses ditolak'; end if;
+ update photos set is_selected=p_selected where id=p_photo and gallery_id=g.id; end $$;
+create function client_note(p_slug text,p_pin text,p_photo uuid,p_note text) returns void language plpgsql security definer set search_path=public as $$
+declare g galleries;
+begin select * into g from galleries where slug=p_slug and pin=p_pin and status='pending';
+ if not found then raise exception 'Akses ditolak'; end if;
+ update photos set edit_note=left(p_note,500) where id=p_photo and gallery_id=g.id; end $$;
+create function client_submit(p_slug text,p_pin text) returns void language plpgsql security definer set search_path=public as $$
+begin update galleries set status='submitted' where slug=p_slug and pin=p_pin and status='pending';
+ if not found then raise exception 'Akses ditolak'; end if; end $$;
+grant execute on function client_open(text,text),client_toggle(text,text,uuid,boolean),client_note(text,text,uuid,text),client_submit(text,text) to anon;
+
+insert into storage.buckets(id,name,public) values('previews','previews',true);
+create policy up_prev on storage.objects for insert to authenticated with check(bucket_id='previews');
+create policy del_prev on storage.objects for delete to authenticated using(bucket_id='previews');
+
+-- Wajib karena "Grant API access to new tables automatically" tidak dicentang:
+grant select,insert,update,delete on galleries,photos to authenticated;
